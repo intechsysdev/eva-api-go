@@ -55,3 +55,34 @@ eva-api-go/
    ```bash
    make run
    ```
+
+## Puente del callback de WhatsApp (Gupshup → EVA)
+
+Gupshup no acepta la IP de los servidores de EVA para el callback. Este servicio
+corre en otro servidor, recibe el callback y lo reenvía al API de EVA
+(NewVersion / Migracion.Api) **con el mismo payload**: el cuerpo pasa byte por
+byte, sin deserializarlo.
+
+| Ruta en este servicio | Qué hace |
+|---|---|
+| `POST /api/WhatsApp/callback` (también en minúsculas) | Reenvía a `{destino}/api/WhatsApp/callback` y devuelve a Gupshup la misma respuesta (código y cuerpo) del API de EVA. |
+| `GET /api/WhatsApp/callback` | Responde 200 a la verificación de la URL que hace Gupshup. |
+| `GET /health` | Estado del servicio. |
+
+En Gupshup basta con cambiar el servidor de la URL del callback:
+`https://<servidor-go>/api/WhatsApp/callback` (más `?token=...` si se usa `CALLBACK_TOKEN`).
+
+**Destino.** `CALLBACK_TARGET_URL` es el API de EVA por defecto. Con
+`CALLBACK_ROUTES` (`57=https://...;51=https://...`) cada indicativo de país va a
+su propio servidor, igual que hace Seguridad.API con los tenants. El indicativo
+se lee de `payload.sender.country_code` (o `payload.payload.sender.country_code`).
+
+**Respuestas a Gupshup.**
+
+- El API de EVA respondió: se devuelve su código y su cuerpo tal cual.
+- El API de EVA no respondió (caído o timeout): `502`, para que Gupshup reintente.
+- No hay destino para ese indicativo: `200` con el motivo, para que Gupshup no reintente sin fin.
+- POST vacío (prueba de la URL): `200` sin reenviar.
+
+Cada reenvío queda en el log (JSON por stdout) con destino, indicativo, código y
+duración; si el API de EVA responde error, también el payload recibido.

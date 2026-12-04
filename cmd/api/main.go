@@ -35,9 +35,22 @@ func main() {
 	healthHandler := handler.NewHealthHandler()
 	bridgeHandler := handler.NewBridgeHandler(syncService)
 
+	// Puente del callback de WhatsApp hacia el API de EVA (NewVersion).
+	callbackForwarder := service.NewCallbackForwarder(cfg.Callback, logger)
+	callbackHandler := handler.NewCallbackHandler(callbackForwarder, cfg.Callback, logger)
+	if cfg.Callback.DefaultURL == "" && len(cfg.Callback.Routes) == 0 {
+		logger.Warn("callback_sin_configurar", slog.String("detalle", "defina CALLBACK_TARGET_URL o CALLBACK_ROUTES"))
+	} else {
+		logger.Info("callback_configurado",
+			slog.String("destino_por_defecto", cfg.Callback.DefaultURL),
+			slog.Any("rutas_por_pais", cfg.Callback.Routes),
+			slog.String("path", cfg.Callback.Path),
+			slog.Bool("con_token", cfg.Callback.Token != ""))
+	}
+
 	srv := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      router.New(logger, healthHandler, bridgeHandler),
+		Handler:      router.New(logger, healthHandler, bridgeHandler, callbackHandler),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 30 * time.Second,
 		IdleTimeout:  60 * time.Second,
