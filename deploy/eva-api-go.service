@@ -1,0 +1,31 @@
+# Servicio systemd del puente eva-api-go (callback Gupshup -> API de EVA).
+# Instalar en /etc/systemd/system/eva-api-go.service (lo hace deploy/install.sh).
+[Unit]
+Description=eva-api-go - puente del callback de WhatsApp hacia el API de EVA
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=eva-api-go
+Group=eva-api-go
+# El programa lee el .env de su carpeta de trabajo.
+WorkingDirectory=/opt/eva-api-go
+ExecStart=/opt/eva-api-go/eva-api-go
+Restart=always
+RestartSec=5
+# SIGTERM: el programa termina las solicitudes en curso (hasta 10 s) antes de salir.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+# Endurecimiento: no necesita escribir en disco ni privilegios.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

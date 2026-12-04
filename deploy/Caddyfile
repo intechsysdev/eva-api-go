@@ -1,0 +1,8 @@
+# Alternativa a Nginx: Caddy saca y renueva solo el certificado (Let's Encrypt).
+# Copiar a /etc/caddy/Caddyfile, reemplazar DOMINIO y: sudo systemctl reload caddy
+DOMINIO {
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}
